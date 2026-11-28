@@ -6,7 +6,6 @@ from services.calc import (condition_nutrition_data, configured_micronutrients,
                            daily_target_progress, frequent_food_choices)
 from services.dates import as_utc, day_range, report_timezone  # noqa: F401 (re-exported for routers)
 from services.iron_absorption import iron_absorption_checks
-)
 from services.nutrient_scoring import remaining_targets
 from services.weekly_recap import build_weekly_recap, food_macros
 from services.logs import iso_utc

@@ -154,8 +154,6 @@ def search_foods(query, user_id=None):
     except Exception:
         abort(502, description="Food search is temporarily unavailable.")
     logged = _previously_logged(user_id, [food.fdc_id for food in ordered])
-    # Signed-in users see foods they have logged before first, keeping USDA's order otherwise.
-)
     ordered = sorted(ordered, key=lambda food: food.fdc_id not in logged)
     return [dict(fdc_id=food.fdc_id, description=food.description,
                  data_type=food.data_type, brand_name=food.brand_name,
