@@ -9,3 +9,5 @@ instance
 food_cache.sqlite3
 *.pyc
 tests
+frontend/node_modules
+frontend/dist

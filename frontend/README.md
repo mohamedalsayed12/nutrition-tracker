@@ -5,7 +5,7 @@ React app for the Flask nutrition API in the parent folder. Sign-in, goals, sett
 ## Run it
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 
@@ -15,7 +15,7 @@ Copy `.env.example` to `.env.local` if you don't already have one.
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_API_URL` | API origin. The default in code is `http://localhost:5000`. This machine's API is running at `http://127.0.0.1:8765`. |
+| `VITE_API_URL` | API origin. The default in development is `http://localhost:8000`, the port the main README runs Flask on. Production builds call the same origin. |
 | `VITE_USE_MOCKS` | Reserved for swapping real calls to `src/api/mock/`. Food score is mocked either way, because that route does not exist yet. |
 
 ```powershell
@@ -23,7 +23,7 @@ npm test
 npm run check:openapi
 ```
 
-`npm test` covers the API error mapping, macro totals, serving math, dates, and the weekly calorie bars.
+`npm test` covers the API error mapping, macro totals, serving math, dates, the weekly calorie bars, and the timezone sent when saving a day.
 
 ## CORS
 
@@ -42,7 +42,7 @@ With this variable empty, the browser blocks every API call.
 | Auth, profile, goals, settings | Real `/api/v1` routes |
 | Food search, measures, frequent foods | Real |
 | Food logs and activity logs | Real |
-| Daily report, weekly report, saved days | Real. Reports send the browser's IANA timezone. |
+| Daily report, weekly report, saved days | Real. Reports and saving a day send the browser's IANA timezone. |
 | `GET /api/v1/foods/{fdc_id}/score` | Mocked in `src/api/mock/score.ts` until the backend adds it |
 
 ## Where the OpenAPI spec and the prompt differ
@@ -52,8 +52,8 @@ With this variable empty, the browser blocks every API call.
 - The spec's password is 8–128 characters. The server also rejects passwords over 72 UTF-8 bytes. Registration checks both.
 - `GET /api/v1/foods/frequent` returns `{ foods: { breakfast, lunch, dinner, snack } }`.
 - `PUT /api/v1/settings/macro-split` returns the three percentages. `configured` is only on GET.
-- A missing or invalid JWT comes back as `{ "msg": "..." }`. App errors use `{ "error": "..." }`, and validation errors add `details`.
+- A missing, invalid or expired JWT comes back as `401` with `{ "error": "..." }`, like other app errors. Validation errors add `details`.
 - The API stores calculated targets, not the goal name. Settings opens that choice at Maintain.
 - Once health settings exist, saving the daily calorie target also writes the care-plan calorie number.
-- Saved days are matched in UTC on the server. The daily and weekly reports use the timezone query.
+- Saving a day sends the browser timezone, so the server checks the same 24 hours the daily report shows.
 - There is no score path in the spec.
