@@ -12,8 +12,8 @@ export function getWeeklyReport(weekStart?: string, timezone = browserTimeZone()
   return request<WeeklyReport>("/reports/weekly", { query: { week_start: weekStart, timezone } })
 }
 
-export function saveDay(date: string): Promise<SaveDayResponse> {
-  return request<SaveDayResponse>(`/days/${date}/save`, { method: "PUT" })
+export function saveDay(date: string, timezone = browserTimeZone()): Promise<SaveDayResponse> {
+  return request<SaveDayResponse>(`/days/${date}/save`, { method: "PUT", query: { timezone } })
 }
 
 export function getSavedDays(): Promise<SavedDaysResponse> {

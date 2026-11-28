@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from database import db
 from models import FoodLog
-from services.calc import food_measures, scaled_food_nutrients
+from services.calc import _portion_volume_ml, food_measures, scaled_food_nutrients
 from services.food_ranking import _match_tier, words
 from services.food_search import _find_foods, _previously_logged, with_synonyms
 from services.logs import invalidate_day
@@ -107,8 +107,9 @@ def _grams(food, item):
         cup = _find_label(portions, ("cup",))
         if per_ml:
             return ml * per_ml["grams"], f"{ml:g} ml"
-        if cup:
-            return ml * cup["grams"] / 236.5882365, f"{ml:g} ml"
+        cup_ml = _portion_volume_ml(cup["label"]) if cup else None
+        if cup_ml:
+            return ml * cup["grams"] / cup_ml[1], f"{ml:g} ml"
         return ml, f"{ml:g} ml"
     if item.unit:
         measure = _find_label(portions, LABEL_WORDS.get(item.unit, (item.unit,)))

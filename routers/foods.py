@@ -74,5 +74,6 @@ def barcode(code):
 
 
 @router.get("/exercises")
+@jwt_required()
 def exercises():
     return jsonify(exercises=search_exercises(request.args.get("q", "").strip()))
