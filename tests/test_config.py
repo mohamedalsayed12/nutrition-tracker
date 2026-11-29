@@ -18,7 +18,7 @@ def test_test_factory_needs_no_local_database_settings(monkeypatch):
         config.database_url()
 
 
-def test_heroku_database_url_uses_psycopg_and_requires_ssl(monkeypatch):
+def test_postgres_url_uses_psycopg_and_requires_ssl(monkeypatch):
     monkeypatch.setattr(config, "load_dotenv", lambda *_: None)
     monkeypatch.setenv("DATABASE_URL", "postgres://nutrition:secret@ec2-1-2-3-4.compute.amazonaws.com:5432/nutrition")
     url = config.database_url()

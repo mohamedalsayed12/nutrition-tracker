@@ -1,8 +1,8 @@
 # Nutrition Tracker (health4everyone)
 
-A full-stack nutrition tracker: people log food and activity, set goals, and see how a day or week compares with those goals. **Live app:** [Open the app](https://nutrition-tracker-alsayed-90b0d9adaf0f.herokuapp.com/)
+A full-stack nutrition tracker: people log food and activity, set goals, and see how a day or week compares with those goals. **Live app:** [Open the app](https://nutrition-tracker-five-kappa.vercel.app/)
 
-**Stack:** Flask, PostgreSQL, SQLAlchemy, Alembic, Pydantic, React + TypeScript, Docker, GitHub Actions, Heroku.
+**Stack:** Flask, PostgreSQL, SQLAlchemy, Alembic, Pydantic, React + TypeScript, Docker, GitHub Actions, Vercel.
 
 **Highlights**
 
@@ -25,7 +25,7 @@ The backend is a JSON API (JWT auth) kept separate from the React frontend in `f
 - Targets from your own body: calories use the Mifflin-St Jeor equation (sex, height, weight, age) times your activity level; the protein minimum is grams per kg of body weight, set by age and goal (0.8 g/kg adult RDA, 1.0 from 65, 1.2 when losing, 1.6 when gaining); vitamins and minerals use the reference values for your age and sex.
 - PostgreSQL migrations, Docker setup, OpenAPI documentation, and automated tests.
 
-Food search needs a USDA API key, and exercise search needs an API Ninjas key. The React app signs in at `/login`; the server-rendered pages sign in at `/classic/login`. The API runs on Heroku and stores records in Heroku Postgres.
+Food search needs a USDA API key, and exercise search needs an API Ninjas key. The React app signs in at `/login`; the server-rendered pages sign in at `/classic/login`. The app runs on Vercel and stores records in Neon Postgres.
 
 ## How I organised it
 
@@ -46,7 +46,7 @@ I split the routes, validation, calculations, and database work into separate pa
 | `services/` | Nutrition calculations, external integrations, and application operations. |
 | `migrations/` | Versioned Alembic migrations through Flask-Migrate. |
 | `tests/conftest.py` | Isolated application, database, and authentication fixtures. |
-| `.github/workflows/build-deploy.yml` | PostgreSQL tests, Alembic upgrade, Heroku deploy, and optional Docker publishing. |
+| `.github/workflows/build-deploy.yml` | PostgreSQL tests, Alembic upgrade, and optional Docker publishing. |
 
 A request moves from a route to a Pydantic schema, then a service, a SQLAlchemy model, and PostgreSQL. I check that the user in a JWT still exists, and I scope resource queries to the signed-in user.
 
@@ -153,18 +153,13 @@ The tests use a separate PostgreSQL database named `nutrition_test` by default, 
 
 Docker publishing is optional: set the repository variable `PUBLISH_DOCKER_IMAGE=true` and production environment secrets `DOCKER_HUB_USERNAME` and `DOCKER_HUB_ACCESS_TOKEN`. Successful main branch builds then publish `<username>/nutrition-tracker:latest`.
 
-## Heroku and CI/CD
+## Vercel and CI/CD
 
-The Heroku app [nutrition-tracker-alsayed](https://nutrition-tracker-alsayed-90b0d9adaf0f.herokuapp.com/) runs this API on Python 3.14. The Heroku Postgres addon sets `DATABASE_URL`. The app turns Heroku's `postgres://` URL into `postgresql+psycopg` and requires SSL for every host except localhost and the local Docker database.
+The app is deployed on [Vercel](https://nutrition-tracker-five-kappa.vercel.app/) through Vercel's GitHub integration: every push to `main` deploys to production, and every pull request gets a preview URL. `vercel.json` uses the Flask preset, with `app.py` as the entry point, and runs `scripts/vercel-build.sh`. That script builds the React app into `frontend/dist`, and on production deploys only it applies the Alembic migrations in `migrations/` (`flask db upgrade`) before the new version goes live.
 
-Each Heroku release applies the Alembic migrations in `migrations/` before Gunicorn starts:
+The database is Neon Postgres, attached through the Vercel integration, which sets `DATABASE_URL`. The app turns a `postgres://` URL into `postgresql+psycopg` and requires SSL for every host except localhost and the local Docker database. Other Vercel environment variables, separate from the local `.env`, are `SECRET_KEY`, `JWT_SECRET_KEY` (both required), `FDC_API_KEY`, `API_NINJAS_KEY`, and `FRONTEND_ORIGIN`.
 
-```text
-release: python -m flask --app main db upgrade
-web: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 8 "main:create_app()"
-```
-
-GitHub Actions runs on every push and pull request. The `build` job starts PostgreSQL 16, runs `flask db upgrade` and pytest, then the frontend tests (`npm test`) and production build. A push to `main` that passes those tests deploys by pushing to Heroku. That job uses the `production` environment secret `HEROKU_API_KEY`. Heroku config vars, separate from the local `.env`, are `SECRET_KEY`, `JWT_SECRET_KEY`, `FDC_API_KEY`, `API_NINJAS_KEY`, and `FRONTEND_ORIGIN`. The addon owns `DATABASE_URL`.
+GitHub Actions runs on every push and pull request. The `build` job starts PostgreSQL 16, runs `flask db upgrade` and pytest, then the frontend tests (`npm test`) and production build.
 
 `/api/v1/health` checks the process. `/api/v1/ready` checks PostgreSQL.
 
@@ -172,8 +167,8 @@ Do not commit production credentials.
 
 ## The app: health4everyone
 
-Heroku serves the React app in `frontend/` at the site root, and the API under `/api/v1`, from
-the same address. The deploy job builds the React app and ships `frontend/dist` with the release;
+Vercel serves the React app in `frontend/` at the site root, and the API under `/api/v1`, from
+the same address. The Vercel build compiles the React app into `frontend/dist`, and
 `routers/spa.py` serves it. The original server-rendered pages are still available under `/classic`.
 
 ## Barcode scanning

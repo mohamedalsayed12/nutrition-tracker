@@ -68,39 +68,3 @@ jobs:
           context: .
           push: true
           tags: ${{ secrets.DOCKER_HUB_USERNAME }}/nutrition-tracker:latest
-
-  deploy_heroku:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build]
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Build the React app
-        working-directory: frontend
-        env:
-          VITE_API_URL: ''
-        run: |
-          npm ci
-          npm run build
-      - name: Deploy to Heroku
-        env:
-          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
-          HEROKU_APP_NAME: nutrition-tracker-alsayed
-        run: |
-          if [ -z "$HEROKU_API_KEY" ]; then
-            echo "HEROKU_API_KEY is not set, so this push is not deployed to Heroku."
-            exit 0
-          fi
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add -f frontend/dist
-          git commit -q -m "Deploy ${GITHUB_SHA::7} with the built React app"
-          git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP_NAME}.git" HEAD:main
