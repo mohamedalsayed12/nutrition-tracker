@@ -1,6 +1,6 @@
-"""Serve the React app (frontend/) from the same Heroku app as the API.
+"""Serve the React app (frontend/) from the same deployment as the API.
 
-The deploy job runs `npm run build`, which writes frontend/dist. Any path that is
+The Vercel build (scripts/vercel-build.sh) runs `npm run build`, which writes frontend/dist. Any path that is
 not an API route, an install file (routers/pwa.py) or an old /classic page gets
 the React app's index.html, and React Router shows the right screen.
 """

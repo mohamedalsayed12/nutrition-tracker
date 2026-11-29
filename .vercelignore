@@ -9,3 +9,6 @@ __pycache__/
 .idea/
 Dockerfile
 compose.yaml
+node_modules/
+frontend/node_modules/
+migrations/__pycache__/
