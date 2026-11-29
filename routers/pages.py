@@ -298,9 +298,12 @@ def save_eating_day():
     if not any(_local_day(food.logged_at, local_timezone) == day for food in foods):
         flash("Log at least one food for that day before saving it.")
         return redirect(url_for("home_page"))
-    if db.session.get(SavedEatingDay, (current_user.uid, day)) is None:
-        db.session.add(SavedEatingDay(user_id=current_user.uid, day=day))
-        db.session.commit()
+    saved = db.session.get(SavedEatingDay, (current_user.uid, day))
+    if saved is None:
+        db.session.add(SavedEatingDay(user_id=current_user.uid, day=day, timezone=str(local_timezone)))
+    else:
+        saved.timezone = str(local_timezone)
+    db.session.commit()
     flash("Day of eating saved.")
     return redirect(url_for("home_page"))
 
@@ -534,7 +537,7 @@ def _ensure_token(name):
 def _require_token(session_name, form_name):
     expected = session.get(session_name, "")
     supplied = request.form.get(form_name, "")
-    if not expected or not secrets.compare_digest(supplied, expected):
+    if not expected or not secrets.compare_digest(supplied.encode(), expected.encode()):
         abort(400)
 
 

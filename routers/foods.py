@@ -5,6 +5,7 @@ from flask_login import current_user
 from services.barcode import fetch_open_food_facts, find_usda_barcode, normalise_barcode
 from services.calc import food_measures
 from services.food_search import get_food_client, search_exercises, search_foods
+from usda_fdc import FdcResourceNotFoundError
 
 
 router = Blueprint("foods", __name__)
@@ -31,6 +32,8 @@ def measures(fdc_id):
         abort(503, description=str(error))
     try:
         food = client.get_food(fdc_id)
+    except FdcResourceNotFoundError:
+        abort(404, description="USDA food not found.")
     except Exception:
         abort(502, description="Serving sizes are temporarily unavailable.")
     return jsonify(measures=food_measures(food))
@@ -71,5 +74,6 @@ def barcode(code):
 
 
 @router.get("/exercises")
+@jwt_required()
 def exercises():
     return jsonify(exercises=search_exercises(request.args.get("q", "").strip()))

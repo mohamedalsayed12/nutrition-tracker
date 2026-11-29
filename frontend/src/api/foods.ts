@@ -19,7 +19,7 @@ export function getFrequentFoods(): Promise<FrequentFoodsResponse> {
 }
 
 export function searchExercises(query: string): Promise<ExerciseSearchResponse> {
-  return request<ExerciseSearchResponse>("/exercises", { query: { q: query }, auth: false })
+  return request<ExerciseSearchResponse>("/exercises", { query: { q: query } })
 }
 
 export function getFoodScore(fdcId: number, grams: number): Promise<FoodScore> {

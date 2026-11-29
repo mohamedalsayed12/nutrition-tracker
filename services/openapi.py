@@ -4,7 +4,7 @@ import re
 def api_specification(app):
     paths = {}
     public = {"users.create_user", "auth.login", "health.health", "health.ready",
-              "foods.foods", "foods.measures", "foods.exercises"}
+              "foods.foods", "foods.measures"}
     for rule in app.url_map.iter_rules():
         if not rule.rule.startswith("/api/v1"):
             continue
@@ -18,6 +18,8 @@ def api_specification(app):
                            for name in ("page", "per_page")]
         if rule.endpoint.startswith("foods.") and not rule.arguments:
             parameters.append(dict(name="q", **{"in": "query"}, schema={"type": "string"}))
+        if rule.endpoint == "reports.save_day":
+            parameters.append(dict(name="timezone", **{"in": "query"}, schema={"type": "string"}))
         if rule.endpoint in {"reports.daily", "reports.weekly"}:
             for name in ("timezone", "date" if rule.endpoint == "reports.daily" else "week_start"):
                 parameters.append(dict(name=name, **{"in": "query"}, schema={"type": "string"}))

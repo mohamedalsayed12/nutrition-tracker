@@ -25,7 +25,7 @@ The backend is a JSON API (JWT auth) kept separate from the React frontend in `f
 - Targets from your own body: calories use the Mifflin-St Jeor equation (sex, height, weight, age) times your activity level; the protein minimum is grams per kg of body weight, set by age and goal (0.8 g/kg adult RDA, 1.0 from 65, 1.2 when losing, 1.6 when gaining); vitamins and minerals use the reference values for your age and sex.
 - PostgreSQL migrations, Docker setup, OpenAPI documentation, and automated tests.
 
-Food search needs a USDA API key, and exercise search needs an API Ninjas key. Open `/login` for the meals log. The API runs on Heroku and stores records in Heroku Postgres.
+Food search needs a USDA API key, and exercise search needs an API Ninjas key. The React app signs in at `/login`; the server-rendered pages sign in at `/classic/login`. The API runs on Heroku and stores records in Heroku Postgres.
 
 ## How I organised it
 
@@ -52,18 +52,31 @@ A request moves from a route to a Pydantic schema, then a service, a SQLAlchemy 
 
 ## Run it locally
 
-From the project directory in PowerShell:
+From the project directory in PowerShell, with Python 3.14 and Docker Desktop:
 
 ```powershell
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
 docker compose up -d database
 .\.venv\Scripts\python.exe -m flask --app main db upgrade
 .\.venv\Scripts\python.exe -m flask --app main run --debug --port 8000
 ```
 
-Start with `.env.example` and put your local settings in an ignored `.env`. The database container exposes PostgreSQL on `127.0.0.1:5432` and keeps its data in a named Docker volume. Set `DATABASE_HOSTNAME` to `localhost` when Flask runs on Windows, or `database` when it runs in Compose. SQLAlchemy builds the connection URL from separate fields, including passwords with special characters. You can also supply `DATABASE_URL`, which takes precedence. The app and tests both need PostgreSQL.
+Edit `.env` before starting the database: Compose refuses to start until `DATABASE_PASSWORD` is set, and Flask refuses to start without `SECRET_KEY` and `JWT_SECRET_KEY`. `.env` is ignored by git. The database container exposes PostgreSQL on `127.0.0.1:5432` and keeps its data in a named Docker volume. Set `DATABASE_HOSTNAME` to `localhost` when Flask runs on Windows, or `database` when it runs in Compose. SQLAlchemy builds the connection URL from separate fields, including passwords with special characters. You can also supply `DATABASE_URL`, which takes precedence. The app and tests both need PostgreSQL.
 
 Use different random values for `SECRET_KEY` and `JWT_SECRET_KEY`. Add `FDC_API_KEY` for USDA food search and logging, and `API_NINJAS_KEY` for exercise search. Set `FRONTEND_ORIGIN` to the exact origin of a future frontend; you can separate multiple origins with commas. Access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES`, which defaults to 30.
+
+Then run the React app in a second terminal. Add `http://localhost:5173` to `FRONTEND_ORIGIN` in `.env` and restart Flask, or the browser blocks the API calls:
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Vite serves it at http://localhost:5173 and calls the API at `VITE_API_URL` (default `http://localhost:8000`). Alternatively, `npm run build` writes `frontend/dist`, and Flask then serves the React app itself at http://localhost:8000/.
 
 To run both the API and PostgreSQL in containers:
 
@@ -71,7 +84,7 @@ To run both the API and PostgreSQL in containers:
 docker compose up -d --build
 ```
 
-The API container applies migrations before starting Gunicorn on port 8000. `/api/v1/health` checks the application; `/api/v1/ready` checks the PostgreSQL connection.
+The API container applies migrations before starting Gunicorn on port 8000. The image does not build the React app, so `/` redirects to the `/classic` pages there. `/api/v1/health` checks the application; `/api/v1/ready` checks the PostgreSQL connection.
 
 ## Using the API
 
@@ -90,16 +103,16 @@ The API container applies migrations before starting Gunicorn on port 8000. `/ap
 | `GET`, `PUT /api/v1/goals/nutrition` | Read or calculate nutrition targets. |
 | `GET`, `PUT /api/v1/settings/health` | Read or replace health preferences and personal targets. |
 | `GET`, `PUT`, `DELETE /api/v1/settings/macro-split` | Read, replace, or reset macro percentages. |
-| `GET /api/v1/foods?q=...` | Search USDA foods, optionally personalized with a token. |
+| `GET /api/v1/foods?q=...` | Search USDA foods. With a token, foods you have logged before come first. |
 | `GET /api/v1/foods/{fdc_id}/measures` | Read serving size conversions. |
 | `GET /api/v1/foods/frequent` | Read your frequently logged foods. |
-| `GET /api/v1/exercises?q=...` | Search exercise names. |
+| `GET /api/v1/exercises?q=...` | Search exercise names (needs a token, because each search spends the API Ninjas quota). |
 | `GET /api/v1/reports/daily` | Read daily totals, targets, and exercise credit. |
 | `GET /api/v1/reports/weekly` | Read a seven day nutrition recap. |
-| `PUT /api/v1/days/{YYYY-MM-DD}/save` | Save a logged UTC day. |
-| `GET /api/v1/days` | Read saved UTC days. |
+| `PUT /api/v1/days/{YYYY-MM-DD}/save?timezone=...` | Save a logged day in your timezone (an IANA name such as `Asia/Bahrain`; defaults to UTC). |
+| `GET /api/v1/days` | Read your saved days. |
 
-Protected routes require `Authorization: Bearer <access_token>`. Food and activity listings accept `page` and `per_page` (maximum 100). Daily reports accept `date=YYYY-MM-DD`; weekly reports accept `week_start=YYYY-MM-DD`. Reports accept an IANA `timezone`, such as `Europe/London`, and default to UTC. Saved days use UTC; changing or deleting food logs reopens their saved day.
+Protected routes require `Authorization: Bearer <access_token>`. Food and activity listings accept `page` and `per_page` (maximum 100). Daily reports accept `date=YYYY-MM-DD`; weekly reports accept `week_start=YYYY-MM-DD`. Reports accept an IANA `timezone`, such as `Europe/London`, and default to UTC. A saved day covers the same 24 hours as the daily report for the timezone it was saved in; changing or deleting a food log inside that range reopens the day. A missing, malformed, tampered or expired token gets `401` with `{"error": ...}`.
 
 Food log creation and replacement use:
 
@@ -151,7 +164,7 @@ release: python -m flask --app main db upgrade
 web: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 8 "main:create_app()"
 ```
 
-GitHub Actions runs on every push and pull request. The `build` job starts PostgreSQL 16, runs `flask db upgrade`, then pytest. A push to `main` that passes those tests deploys by pushing to Heroku. That job uses the `production` environment secret `HEROKU_API_KEY`. Heroku config vars, separate from the local `.env`, are `SECRET_KEY`, `JWT_SECRET_KEY`, `FDC_API_KEY`, `API_NINJAS_KEY`, and `FRONTEND_ORIGIN`. The addon owns `DATABASE_URL`.
+GitHub Actions runs on every push and pull request. The `build` job starts PostgreSQL 16, runs `flask db upgrade` and pytest, then the frontend tests (`npm test`) and production build. A push to `main` that passes those tests deploys by pushing to Heroku. That job uses the `production` environment secret `HEROKU_API_KEY`. Heroku config vars, separate from the local `.env`, are `SECRET_KEY`, `JWT_SECRET_KEY`, `FDC_API_KEY`, `API_NINJAS_KEY`, and `FRONTEND_ORIGIN`. The addon owns `DATABASE_URL`.
 
 `/api/v1/health` checks the process. `/api/v1/ready` checks PostgreSQL.
 

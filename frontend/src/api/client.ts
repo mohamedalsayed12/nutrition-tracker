@@ -1,7 +1,7 @@
 import type { ApiErrorDetail } from "../types/api.ts"
 import { clearToken, getToken } from "../lib/auth.ts"
 
-const API_URL = (import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "" : "http://localhost:5000")).replace(/\/$/, "")
+const API_URL = (import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "" : "http://localhost:8000")).replace(/\/$/, "")
 
 export class ApiError extends Error {
   readonly status: number
