@@ -50,9 +50,9 @@ def barcode(code):
         abort(400, description="A barcode has 8 to 14 digits.")
     try:
         client = get_food_client()
-    except ValueError as error:
-        abort(503, description=str(error))
-    usda = find_usda_barcode(client, code)
+    except ValueError:
+        client = None  # No USDA key: Open Food Facts still covers most packaged foods.
+    usda = find_usda_barcode(client, code) if client is not None else None
     if usda is not None:
         try:
             food = client.get_food(usda.fdc_id)

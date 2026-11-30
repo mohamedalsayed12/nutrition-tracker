@@ -122,6 +122,16 @@ def test_barcode_route_prefers_usda_then_falls_back_to_open_food_facts(client, f
     assert client.get("/api/v1/foods/barcode/12").status_code == 400
 
 
+def test_barcode_route_uses_open_food_facts_without_a_usda_key(client, monkeypatch):
+    monkeypatch.delenv("FDC_API_KEY", raising=False)
+    monkeypatch.setattr(foods_router, "fetch_open_food_facts",
+                        lambda code: barcode.open_food_facts_food(code, OFF_PRODUCT))
+    off = client.get("/api/v1/foods/barcode/5051234567890")
+    assert off.status_code == 200, off.json
+    assert off.json["food"]["source"] == "Open Food Facts"
+    assert off.json["food"]["kcal_per_100g"] == 113
+
+
 def test_logging_an_open_food_facts_product(client, fake_usda, monkeypatch):
     headers = sign_up(client, "barcode@example.com")
     monkeypatch.setattr(logs, "fetch_open_food_facts", lambda code: barcode.open_food_facts_food(code, OFF_PRODUCT))
